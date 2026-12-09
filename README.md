@@ -15,43 +15,6 @@ Post-quantum cryptography standards require rigorous validation against official
 
 This package provides an automated, reproducible test harness that runs NIST ACVP and Google Wycheproof test vector corpora against implementations, emitting standardized results and taxonomy classifications.
 
-## Architecture
-
-```text
-┌────────────────────────────────────────────────────────┐
-│             NIST ACVP & Wycheproof Vectors             │
-└───────────────────────────┬────────────────────────────┘
-                            │ (JSON-RPC Vector Ingestion)
-                            ▼
-┌────────────────────────────────────────────────────────┐
-│                ACVPProtocolAdapter                     │
-│  ┌───────────────────────┐   ┌──────────────────────┐  │
-│  │   Framing & Parsing   │   │  Denominator Engine  │  │
-│  └───────────────────────┘   └──────────────────────┘  │
-└───────────────────────────┬────────────────────────────┘
-                            │ (Parsed Test Groups)
-                            ▼
-┌────────────────────────────────────────────────────────┐
-│             KAT Runners & Verification                 │
-│  ┌───────────────────────┐   ┌──────────────────────┐  │
-│  │     ML-KEM Runners    │   │    ML-DSA Runners    │  │
-│  │ (FIPS 203 KeyGen/KAT) │   │ (FIPS 204 Sign/Ver)  │  │
-│  └───────────────────────┘   └──────────────────────┘  │
-└───────────────────────────┬────────────────────────────┘
-                            │ (Taxonomy Classification)
-                            ▼
-┌────────────────────────────────────────────────────────┐
-│             Structured Results & Taxonomies            │
-└───────────────────────────┬────────────────────────────┘
-                            │ (JSON Summary Output)
-                            ▼
-┌────────────────────────────────────────────────────────┐
-│             CI/CD Quality & Compliance Gate            │
-└────────────────────────────────────────────────────────┘
-```
-
-The system is decoupled into message framing, vector group extraction, algorithm-specific execution engines, and a unified failure taxonomy.
-
 ## Usage
 
 ```javascript
@@ -74,6 +37,72 @@ To install dependencies and get started:
 ```bash
 npm install @pqblocks/pqc-acvp-runner
 ```
+
+## Architecture
+
+```mermaid
+flowchart TD
+    subgraph Vectors["Test Vector Corpora"]
+        V1["NIST ACVP JSON (ML-KEM / ML-DSA)"]
+        V2["Google Wycheproof JSON (ML-KEM / ML-DSA-65)"]
+    end
+
+    subgraph Ingestion["Protocol & Schema Layer"]
+        Adapter["ACVPProtocolAdapter (src/adapters/acvp-wrapper.js)"]
+        Compliance["validatePacketSchema & EXPECTED_LENGTHS (src/compliance/index.js)"]
+        Timeout["TimeoutPolicy & withTimeout (src/adapters/timeout.js)"]
+    end
+
+    subgraph Runners["KAT & Wycheproof Runners (src/kats/)"]
+        KEM["MLKEM512Kat / MLKEM768KeyGenLengthVerifier / MLKEM1024EncapDecapRoundTrip / MLKEMWycheproof"]
+        DSA["MLDSA44KAT / MLDSA65KAT / MLDSA87KAT"]
+        Noble["@noble/post-quantum Primitives"]
+    end
+
+    subgraph Orchestrator["Orchestration & Denominator Accounting"]
+        Tax["classifyResult & summarizeTaxonomy (src/orchestrator/taxonomy.js)"]
+        Denom["countCases & computeDenominator (src/orchestrator/denominator.js)"]
+        Rep["SignedReleasePublisher (src/orchestrator/reporter.js)"]
+    end
+
+    V1 & V2 --> Adapter
+    V1 --> Compliance
+    Adapter --> Timeout
+    Timeout --> KEM & DSA
+    KEM & DSA <--> Noble
+    KEM & DSA --> Tax
+    Tax --> Denom
+    Denom --> Rep
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Caller as "Caller / Harness"
+    participant Adapter as "ACVPProtocolAdapter"
+    participant Timeout as "TimeoutPolicy (withTimeout)"
+    participant Runner as "KAT Runner (src/kats/)"
+    participant Noble as "@noble/post-quantum"
+    participant Tax as "classifyResult (taxonomy.js)"
+    participant Denom as "computeDenominator (denominator.js)"
+
+    Caller->>Adapter: "loadACVP(jsonStr) / loadTestGroup(vsId)"
+    Adapter->>Adapter: "Validate tcId, fields, and seed length"
+    Adapter-->>Caller: "Parsed testGroups"
+    loop "For each test case in corpus"
+        Caller->>Timeout: "runAdapterOperation(testCase, op, {timeoutMs: 5000})"
+        Timeout->>Runner: "Execute KAT or Wycheproof case"
+        Runner->>Noble: "Delegate keygen / encaps / decaps / sign / verify"
+        Noble-->>Runner: "Cryptographic output or error"
+        Runner-->>Timeout: "{matches, error}"
+        Timeout->>Tax: "classifyResult(testCase, execResult)"
+        Tax-->>Caller: "{tcId, label} (4-way taxonomy)"
+    end
+    Caller->>Denom: "computeDenominator(corpus, classified)"
+    Denom-->>Caller: "{denominator, processed, dropped: 0, retention: 100}"
+```
+
+The system is decoupled into message framing, vector group extraction, algorithm-specific execution engines, and a unified failure taxonomy.
 
 ## API Reference
 
