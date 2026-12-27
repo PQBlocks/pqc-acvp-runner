@@ -1,7 +1,7 @@
 # Post-Quantum ACVP Known Answer Test Runner
 
 [![npm version](https://img.shields.io/npm/v/@pqblocks/pqc-acvp-runner.svg)](https://www.npmjs.com/package/@pqblocks/pqc-acvp-runner)
-[![Docs](https://img.shields.io/badge/docs-pqblocks.github.io-059669.svg)](https://pqblocks.github.io/packages/pqc-acvp-runner/)
+[![Docs](https://img.shields.io/badge/docs-docs.pqblocks.org-059669.svg)](https://docs.pqblocks.org/packages/pqc-acvp-runner/)
 
 A high-assurance Node.js Known Answer Test (KAT) runner and Wycheproof harness for NIST Post-Quantum Cryptography standards.
 
@@ -153,4 +153,4 @@ This package is part of the PQBlocks suite of modular post-quantum cryptographic
 ## Package Links
 
 - Package Registry: [npm (`@pqblocks/pqc-acvp-runner`)](https://www.npmjs.com/package/@pqblocks/pqc-acvp-runner)
-- Documentation: [PQBlocks Docs](https://pqblocks.github.io/packages/pqc-acvp-runner/)
+- Documentation: [PQBlocks Docs](https://docs.pqblocks.org/packages/pqc-acvp-runner/)
